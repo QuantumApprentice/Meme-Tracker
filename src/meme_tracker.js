@@ -15,6 +15,12 @@ let img_type  = 0;
 let new_base  = null;
 let base_gif  = null;
 let base_webm = null;
+let memelist  = null;
+
+
+let observer = lazy_loading();
+init();
+routing();
 
 function routing()
 {
@@ -34,6 +40,31 @@ function routing()
                 btn.onclick = ()=>window.location.assign(`#/webm`);
             }
         }
+        // memelist.forEach((e)=>{
+        //     if (e.meme == null) return;
+
+        //     if (img_type == 0 || img_type == 2) {
+        //         let cmd = e.command;
+        //         let heart = e.meme.children[0].children[1].children[2];
+        //         if (favorites.includes(cmd)) {
+        //             console.log("heart0:",heart);
+        //         }
+        //         heart.classList.toggle("is_fav",favorites.includes(`${cmd}`));
+        //     } else {
+        //         let cmd = e.command;
+        //         let heart = e.meme.children[0].children[1];
+        //         if (favorites.includes(cmd)) {
+        //             console.log("heart1:",heart);
+        //         }
+                
+        //         heart.classList.toggle("is_fav",favorites.includes(`${cmd}`));
+        //     }
+        //     // let img = e.meme.children[0].children[1];
+        //     // console.log("img:",img);
+        //     // let heart = e.meme.children[0].children[1].children[2];
+        //     // console.log(heart);
+        //     // heart.classList.toggle("is_fav",favorites.includes());
+        // });
         display_memes();
     });
 }
@@ -110,79 +141,177 @@ function lazy_loading()
     return observer;
 }
 
-async function display_memes()
+async function init()
 {
-    let memeList = await load_meme_list();
+    memelist = await load_meme_list();
     get_favorites();
 
+    let filterlist = memelist;
+    let filter_btn = document.getElementById("filter");
+    filter_btn.onclick = ()=>{
+        filterlist = filter_favorites(memelist);
+        memelist.forEach((e)=>{
+            if (e.meme) {
+                e.meme.classList.toggle("hidden");
+            } else {
+                // there are several audio only memes
+                // that don't have divs made for them yet
+                // console.log("e:",e);
+            }
+        });
+        filterlist.forEach((e)=>{
+            e.meme.classList.toggle("hidden");
+        });
+    }
+
+    display_memes();
+}
+
+async function display_memes()
+{
+
+    // if current_path isn't in the types array (ie gif/webm)
+    // then img_type ends up being -1 and it has to be 0 or 1
+    // so the page can load
     const current_path = window.location.hash.slice(2);
     img_type = types.indexOf(current_path);
-    let observer = lazy_loading();
-
-    // if current_path isn't in the types array (ie root path)
-    // then img_type ends up being -1 and it has to be set so the page can load
     if (img_type < 0) {
         img_type = 0;
     }
 
-    if (img_type == 0 && base_webm == null) {
-        base_webm = document.createElement("div");
-        memeList.forEach((e)=>{
-            let basename = e.filename;
-            let command  = e.memename;
-            let created  = e.created;
-            if (e.filetype == "audio") {
-                return;
-            }
-            base_webm.appendChild(
-                list_meme(basename, command, created, observer, 0)
-            );
-        });
+    // generate_meme_branches(memelist);
+    generate_memes(memelist);
 
-        new_base = base_webm;
-    }
+    oh_ffs(memelist);
 
-    if (img_type == 1 && base_gif == null) {
-        base_gif  = document.createElement("div");
-        memeList.forEach((e)=>{
-            let basename = e.filename;
-            let command  = e.memename;
-            let created  = e.created;
-            if (e.filetype == "audio") {
-                return;
-            }
-            base_gif.appendChild(
-                list_meme(basename, command, created, observer, 1)
-            );
-        });
+    // // swap gif/webm based on current page hash
+    // if (img_type == 0 && new_base != base_webm) {
+    //     new_base = base_webm;
+    // } else
+    // if (img_type == 1 && new_base != base_gif) {
+    //     new_base = base_gif;
+    // }
 
-        new_base = base_webm;
-    }
-
-    if (img_type == 0 && new_base != base_webm) {
-        new_base = base_webm;
-    } else
-    if (img_type == 1 && new_base != base_gif) {
-        new_base = base_gif;
-    }
-
-    let base = document.getElementById("base");
-    base.replaceWith(new_base);
-    new_base.id = "base";
+    // let base = document.getElementById("base");
+    // base.replaceWith(new_base);
+    // new_base.id = "base";
 }
 
-function list_meme(basename, command, created, observer, img_type)
+function generate_memes(memelist)
 {
+    console.log("generating memes");
+    let base = document.getElementById("base");
+    memelist.forEach((e)=>{
+        let basename = e.filename;
+        let command  = e.memename;
+        let created  = e.created;
+        if (e.filetype == "audio") {
+            return;
+        }
+        let meme  = list_meme(basename, command, created, observer, e);
+        e.command = command;
+
+        base.append(meme);
+    });
+}
+
+function generate_meme_branches(memelist)
+{
+    // webm
+    if (img_type == 0 && base_webm == null) {
+        base_webm = document.createElement("div");
+        memelist.forEach((e)=>{
+            let basename = e.filename;
+            let command  = e.memename;
+            let created  = e.created;
+            if (e.filetype == "audio") {
+                return;
+            }
+            let meme  = list_meme(basename, command, created, observer, e, 0);
+            e.command = command;
+            base_webm.appendChild(meme);
+        });
+
+        new_base = base_webm;
+    }
+
+    // gif
+    if (img_type == 1 && base_gif == null) {
+        base_gif  = document.createElement("div");
+        memelist.forEach((e)=>{
+            let basename = e.filename;
+            let command  = e.memename;
+            let created  = e.created;
+            if (e.filetype == "audio") {
+                return;
+            }
+            let meme  = list_meme(basename, command, created, observer, e, 1);
+            e.command = command;
+            base_gif.appendChild(meme);
+        });
+
+        new_base = base_gif;
+    }
+}
+
+//TODO: delete this if I don't end up using it
+//      it was supposed to replace the vanilla functions
+function create_meme_list(memelist)
+{
+    let base = document.createElement("div");
+    memelist.forEach((e)=>{
+        let basename = e.filename;
+        let command  = e.memename;
+        let created  = e.created;
+        if (e.filetype == "audio") {
+            return;
+        }
+        let meme = list_meme(basename, command, created, observer);
+        if (types[img_type] == "webm") {
+            e.meme_w = meme;
+        } else
+        if (types[img_type] == "gif") {
+            e.meme_g = meme;
+        }
+        e.meme = meme;
+        base.appendChild(meme);
+    });
+
+    return base;
+}
+
+// creates the basic div containing
+// the image and several descriptive elements
+function list_meme(basename, command, created, observer, json)
+{
+    console.log("type:",img_type);
     let meme;
     if (types[img_type] == "webm") {
-        meme = create_meme_webm(basename, command, observer);
+        json.gif?.classList.toggle("hidden",true);
+        if (!json.webm) {
+            meme = create_meme_webm(basename, command, observer);
+            json.webm = meme;
+        } else {
+            meme = json.webm;
+            json.webm.classList.toggle("hidden",false);
+            return meme;
+        }
     }
     if (types[img_type] == "gif") {
-        meme = create_meme_gif(basename, command, observer);
+        json.webm?.classList.toggle("hidden",true);
+        if (!json.gif) {
+            meme = create_meme_gif(basename, command, observer, json);
+            json.gif = meme;
+        } else {
+            meme = json.gif;
+            json.gif.classList.toggle("hidden",false);
+            return meme;
+        }
     }
     if (types[img_type] == "mp4") {
-        meme = create_meme_mp4(basename, command, observer);
+        meme = create_meme_mp4(basename, command, observer, json);
     }
+
     let div = document.createElement("div");
     div.className = "meme";
 
@@ -286,11 +415,7 @@ function create_meme_mp4(basename, observer)
 //      width & height should be stored in Meme_Tracker_list.json
 
 
-// create_meme_webm() and the create_meme_gif()
-// both create a video/image element and a div element
-// assign the className and any mouse functions to the video/image
-// returns the div with the image appended
-function create_meme_webm(basename, command, observer)
+function create_meme_webm_vid(basename, command, observer)
 {
     let vid    = document.createElement("video");
     vid.url    = `./memes/webm/${basename}.webm`;
@@ -303,9 +428,30 @@ function create_meme_webm(basename, command, observer)
 
     // TODO: restart playback on click?
     // mute/unmute on click
+    vid.addEventListener("ended", (e)=>{
+        //TODO: get this to work (currently not working)
+        console.log("e:",e);
+        e.muted = true;
+    })
     vid.addEventListener("click", (e)=>{
         e.currentTarget.muted = !e.currentTarget.muted;
     });
+    // json.webm = vid;
+
+    return vid;
+}
+
+// create_meme_webm() and the create_meme_gif()
+// both create a video/image element and a div element
+// assign the className and any mouse functions to the video/image
+// returns the div with the image appended
+function create_meme_webm(basename, command, observer)
+{
+    // if (json.webm) {
+    //     return json.webm;
+    // }
+
+    let vid = create_meme_webm_vid(basename, command, observer);
 
     let meme = document.createElement("div");
     // mute on mouseout
@@ -321,8 +467,12 @@ function create_meme_webm(basename, command, observer)
 
     return meme;
 }
-function create_meme_gif(basename, command, observer)
+function create_meme_gif_img(basename, command, observer, json)
 {
+    if (json.gif) {
+        return json.gif;
+    }
+
     let img = document.createElement("img");
     img.url = `./memes/gif/${basename}.gif`;
     img.id  = command;
@@ -333,6 +483,13 @@ function create_meme_gif(basename, command, observer)
         // copy the gif link to the clipboard for pasting around town
         navigator.clipboard.writeText(img.src);
     });
+    json.gif = img;
+
+    return img;
+}
+function create_meme_gif(basename, command, observer, json)
+{
+    let img = create_meme_gif_img(basename, command, observer, json);
 
     let meme = document.createElement("div");
     meme.className = 'meme';
@@ -467,7 +624,7 @@ function add_audio_buttons(overlay, vid)
     overlay.append(volume);
 }
 
-function add_heart(overlay, img)
+function add_heart(meme, img)
 {
     let heart_icon = document.createElement("button");
     heart_icon.className = "heart";
@@ -480,37 +637,45 @@ function add_heart(overlay, img)
           stroke-linejoin="round"
           aria-hidden="true">
         <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>`;
-
     heart_icon.onclick = (e)=>{
         e.stopPropagation();
         // storing favorites in an array just for start
         // need to switch to some more permanent storage
-        if (favorites.includes(img.id)) {
+        // if (favorites.includes(img.id)) {
+        let fav = favorites.includes(img.id);
+        if (fav == true) {
             let idx = favorites.indexOf(img.id);
             if (idx >= 0) {
                 favorites.splice(idx, 1);
             }
-            img.fav = false;
+            // meme.fav = false;
         } else {
             favorites.push(img.id);
-            img.fav = true;
+            // meme.fav = true;
         }
         set_favorites();
-        heart_icon.classList.toggle("is_fav",img.fav);
+        // heart_icon.classList.toggle("is_fav",img.fav);
+        heart_icon.classList.toggle("is_fav",fav);
     }
 
-    heart_icon.classList.toggle("is_fav",img.fav);
-    overlay.append(heart_icon);
+    // heart_icon.classList.toggle("is_fav",img.fav);
+    heart_icon.classList.toggle("is_fav",favorites.includes(img.id));
+    // overlay.append(heart_icon);
+    return heart_icon;
 }
 
 function add_overlay_img(img, meme)
 {
-    let overlay = document.createElement("div");
-    overlay.className = "overlay";
+    // let overlay = document.createElement("div");
+    // overlay.className = "overlay";
+    // add_heart(overlay, img);
+    // meme.append(overlay);
 
-    add_heart(overlay, img);
-
-    meme.append(overlay);
+    //TODO: review this at some point
+    // adding the overlay div makes it difficult to click through
+    // so just add the heart directly instead of
+    // adding the extra layer to hold a bunch of stuff
+    meme.append(add_heart(meme, img));
 }
 
 function add_overlay_vid(vid, meme)
@@ -519,7 +684,10 @@ function add_overlay_vid(vid, meme)
     overlay.className = "overlay";
 
     add_audio_buttons(overlay,vid);
-    add_heart(overlay, vid);
+    // add_heart(overlay, vid);
+
+    overlay.append(add_heart(meme, vid));
+
 
     meme.append(overlay);
 }
@@ -547,5 +715,16 @@ function get_favorites()
     }
 }
 
-routing();
-display_memes();
+//TODO: track how many times a user has clicked the
+//      copy to clipboard button and track that
+//      as frequently used memes
+function filter_favorites(meme_list)
+{
+    let list = meme_list.filter((e)=>{
+        if (favorites.includes(e.memename)) {
+            return e;
+        }
+    });
+
+    return list;
+}
