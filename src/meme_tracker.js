@@ -96,9 +96,9 @@ function lazy_loading()
                 //      is scrolling by really fast
                 // observer.unobserve(meme);
             }
-            //TODO: need to add something for when
-            //      image is outside viewable area?
             else {
+                // pause playback when vid is outside window
+                // this uses waaaay less cpu when scrolling
                 let meme = e.target;
                 if (meme instanceof HTMLMediaElement) {
                     meme.pause();
@@ -296,10 +296,6 @@ function create_meme_mp4(basename, observer)
     vid.muted   = true;
     vid.volume  = 0.5;
     vid.play();
-
-    // vid.onerror = (e)=>{
-    //     e.parentNode.remove();
-    // }
 
     // apparently each image needs its own canvas
     // or else all the image draws crossover onto each other
@@ -559,19 +555,16 @@ function add_heart(meme, img)
             if (idx >= 0) {
                 favorites.splice(idx, 1);
             }
-            // meme.fav = false;
+            fav = false;
         } else {
             favorites.push(img.id);
-            // meme.fav = true;
+            fav = true;
         }
         set_favorites();
-        // heart_icon.classList.toggle("is_fav",img.fav);
-        heart_icon.classList.toggle("is_fav",fav);
+        heart_icon.classList.toggle("is_fav", fav);
     }
 
-    // heart_icon.classList.toggle("is_fav",img.fav);
-    heart_icon.classList.toggle("is_fav",favorites.includes(img.id));
-    // overlay.append(heart_icon);
+    heart_icon.classList.toggle("is_fav", favorites.includes(img.id));
     return heart_icon;
 }
 
@@ -594,8 +587,7 @@ function add_overlay_vid(vid, meme)
     let overlay = document.createElement("div");
     overlay.className = "overlay";
 
-    add_audio_buttons(overlay,vid);
-    // add_heart(overlay, vid);
+    add_audio_buttons(overlay, vid);
 
     overlay.append(add_heart(meme, vid));
 
@@ -628,7 +620,9 @@ function get_favorites()
 
 //TODO: track how many times a user has clicked the
 //      copy to clipboard button and track that
-//      as frequently used memes
+//      as frequently used memes?
+//  Do I really want to track that?
+//  Seems more useful to track what's pasted in chat.
 function filter_favorites(meme_list)
 {
     let list = meme_list.filter((e)=>{
