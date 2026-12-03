@@ -66,6 +66,9 @@ video, img {
   font-family:'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
   /* justify-content: space-between; */
 }
+.meme.hidden {
+  display: none;
+}
 .underlay {
   /* outline: solid green; */
   position: relative;
@@ -75,6 +78,9 @@ video, img {
   transition: opacity .3s ease;
   width: 100%;
   /* height: 100%; */
+}
+.underlay.hidden {
+  display: none;
 }
 .overlay {
   /* outline: solid blue; */

@@ -40,31 +40,6 @@ function routing()
                 btn.onclick = ()=>window.location.assign(`#/webm`);
             }
         }
-        // memelist.forEach((e)=>{
-        //     if (e.meme == null) return;
-
-        //     if (img_type == 0 || img_type == 2) {
-        //         let cmd = e.command;
-        //         let heart = e.meme.children[0].children[1].children[2];
-        //         if (favorites.includes(cmd)) {
-        //             console.log("heart0:",heart);
-        //         }
-        //         heart.classList.toggle("is_fav",favorites.includes(`${cmd}`));
-        //     } else {
-        //         let cmd = e.command;
-        //         let heart = e.meme.children[0].children[1];
-        //         if (favorites.includes(cmd)) {
-        //             console.log("heart1:",heart);
-        //         }
-                
-        //         heart.classList.toggle("is_fav",favorites.includes(`${cmd}`));
-        //     }
-        //     // let img = e.meme.children[0].children[1];
-        //     // console.log("img:",img);
-        //     // let heart = e.meme.children[0].children[1].children[2];
-        //     // console.log(heart);
-        //     // heart.classList.toggle("is_fav",favorites.includes());
-        // });
         display_memes();
     });
 }
@@ -81,6 +56,7 @@ function get_last_used()
         window.location.assign(`#/gif`);
         let btn = document.getElementById("imgtype");
         btn.textContent = "Webm";
+        btn.onclick = ()=>window.location.assign(`#/webm`);
     }
 }
 
@@ -152,7 +128,7 @@ async function init()
         filterlist = filter_favorites(memelist);
         memelist.forEach((e)=>{
             if (e.meme) {
-                e.meme.classList.toggle("hidden");
+                e.meme.classList.toggle("hidden", true);
             } else {
                 // there are several audio only memes
                 // that don't have divs made for them yet
@@ -160,7 +136,7 @@ async function init()
             }
         });
         filterlist.forEach((e)=>{
-            e.meme.classList.toggle("hidden");
+            e.meme.classList.toggle("hidden", false);
         });
     }
 
@@ -169,7 +145,6 @@ async function init()
 
 async function display_memes()
 {
-
     // if current_path isn't in the types array (ie gif/webm)
     // then img_type ends up being -1 and it has to be 0 or 1
     // so the page can load
@@ -179,134 +154,77 @@ async function display_memes()
         img_type = 0;
     }
 
-    // generate_meme_branches(memelist);
-    generate_memes(memelist);
-
-    oh_ffs(memelist);
-
-    // // swap gif/webm based on current page hash
-    // if (img_type == 0 && new_base != base_webm) {
-    //     new_base = base_webm;
-    // } else
-    // if (img_type == 1 && new_base != base_gif) {
-    //     new_base = base_gif;
-    // }
-
-    // let base = document.getElementById("base");
-    // base.replaceWith(new_base);
-    // new_base.id = "base";
-}
-
-function generate_memes(memelist)
-{
-    console.log("generating memes");
     let base = document.getElementById("base");
     memelist.forEach((e)=>{
         let basename = e.filename;
         let command  = e.memename;
+
+        let meme_found = swap_img_type(basename, command, observer, e);
+        if (meme_found) {
+            return;
+        }
+
         let created  = e.created;
         if (e.filetype == "audio") {
             return;
         }
         let meme  = list_meme(basename, command, created, observer, e);
+        meme.id = command;
+        e.meme = meme;
         e.command = command;
 
         base.append(meme);
     });
 }
 
-function generate_meme_branches(memelist)
+// hides or shows images/vids based on url type
+// if images aren't
+function swap_img_type(basename, command, observer, e)
 {
-    // webm
-    if (img_type == 0 && base_webm == null) {
-        base_webm = document.createElement("div");
-        memelist.forEach((e)=>{
-            let basename = e.filename;
-            let command  = e.memename;
-            let created  = e.created;
-            if (e.filetype == "audio") {
-                return;
+    if (e.meme) {
+        if (img_type == 0) {    //webm
+            if (e.gif) {
+                e.gif.classList.toggle("hidden", true);
             }
-            let meme  = list_meme(basename, command, created, observer, e, 0);
-            e.command = command;
-            base_webm.appendChild(meme);
-        });
-
-        new_base = base_webm;
-    }
-
-    // gif
-    if (img_type == 1 && base_gif == null) {
-        base_gif  = document.createElement("div");
-        memelist.forEach((e)=>{
-            let basename = e.filename;
-            let command  = e.memename;
-            let created  = e.created;
-            if (e.filetype == "audio") {
-                return;
+            if (e.webm) {
+                e.webm.classList.toggle("hidden", false);
+            } else {
+                let w = create_meme_webm(basename, command, observer);
+                e.webm = w;
+                e.meme.prepend(w);
             }
-            let meme  = list_meme(basename, command, created, observer, e, 1);
-            e.command = command;
-            base_gif.appendChild(meme);
-        });
-
-        new_base = base_gif;
-    }
-}
-
-//TODO: delete this if I don't end up using it
-//      it was supposed to replace the vanilla functions
-function create_meme_list(memelist)
-{
-    let base = document.createElement("div");
-    memelist.forEach((e)=>{
-        let basename = e.filename;
-        let command  = e.memename;
-        let created  = e.created;
-        if (e.filetype == "audio") {
-            return;
-        }
-        let meme = list_meme(basename, command, created, observer);
-        if (types[img_type] == "webm") {
-            e.meme_w = meme;
         } else
-        if (types[img_type] == "gif") {
-            e.meme_g = meme;
+        if (img_type == 1) {    //gif
+            if (e.webm) {
+                e.webm.classList.toggle("hidden", true);
+            }
+            if (e.gif) {
+                e.gif.classList.toggle("hidden", false);
+            } else {
+                let g = create_meme_gif(basename, command, observer);
+                e.gif = g;
+                e.meme.prepend(g);
+            }
         }
-        e.meme = meme;
-        base.appendChild(meme);
-    });
+        return true;    //meme found
+    }
 
-    return base;
+    return false;       //meme not found (initial render/first time through)
 }
 
 // creates the basic div containing
-// the image and several descriptive elements
+// the image, overlay, and several descriptive elements
 function list_meme(basename, command, created, observer, json)
 {
-    console.log("type:",img_type);
+    // console.log("type:",img_type);
     let meme;
     if (types[img_type] == "webm") {
-        json.gif?.classList.toggle("hidden",true);
-        if (!json.webm) {
-            meme = create_meme_webm(basename, command, observer);
-            json.webm = meme;
-        } else {
-            meme = json.webm;
-            json.webm.classList.toggle("hidden",false);
-            return meme;
-        }
+        meme = create_meme_webm(basename, command, observer);
+        json.webm = meme;
     }
     if (types[img_type] == "gif") {
-        json.webm?.classList.toggle("hidden",true);
-        if (!json.gif) {
-            meme = create_meme_gif(basename, command, observer, json);
-            json.gif = meme;
-        } else {
-            meme = json.gif;
-            json.gif.classList.toggle("hidden",false);
-            return meme;
-        }
+        meme = create_meme_gif(basename, command, observer, json);
+        json.gif = meme;
     }
     if (types[img_type] == "mp4") {
         meme = create_meme_mp4(basename, command, observer, json);
@@ -429,14 +347,14 @@ function create_meme_webm_vid(basename, command, observer)
     // TODO: restart playback on click?
     // mute/unmute on click
     vid.addEventListener("ended", (e)=>{
-        //TODO: get this to work (currently not working)
+        //TODO: delete this?
+        // don't think this is ever used since overlay does this now
         console.log("e:",e);
         e.muted = true;
     })
     vid.addEventListener("click", (e)=>{
         e.currentTarget.muted = !e.currentTarget.muted;
     });
-    // json.webm = vid;
 
     return vid;
 }
@@ -447,10 +365,6 @@ function create_meme_webm_vid(basename, command, observer)
 // returns the div with the image appended
 function create_meme_webm(basename, command, observer)
 {
-    // if (json.webm) {
-    //     return json.webm;
-    // }
-
     let vid = create_meme_webm_vid(basename, command, observer);
 
     let meme = document.createElement("div");
@@ -467,12 +381,8 @@ function create_meme_webm(basename, command, observer)
 
     return meme;
 }
-function create_meme_gif_img(basename, command, observer, json)
+function create_meme_gif_img(basename, command, observer)
 {
-    if (json.gif) {
-        return json.gif;
-    }
-
     let img = document.createElement("img");
     img.url = `./memes/gif/${basename}.gif`;
     img.id  = command;
@@ -483,13 +393,12 @@ function create_meme_gif_img(basename, command, observer, json)
         // copy the gif link to the clipboard for pasting around town
         navigator.clipboard.writeText(img.src);
     });
-    json.gif = img;
 
     return img;
 }
-function create_meme_gif(basename, command, observer, json)
+function create_meme_gif(basename, command, observer)
 {
-    let img = create_meme_gif_img(basename, command, observer, json);
+    let img = create_meme_gif_img(basename, command, observer);
 
     let meme = document.createElement("div");
     meme.className = 'meme';
@@ -591,15 +500,17 @@ function add_audio_buttons(overlay, vid)
     vid.onclick = ()=>{
         mute_icon.style.visibility = vid.muted ? "visible" : "hidden";
     }
+    // hide mute icon and unmute vid when overlay is clicked directly
     overlay.onclick = ()=>{
         vid.muted = !vid.muted;
         mute_icon.style.visibility = vid.muted ? "visible" : "hidden";
     }
+    // display mute icon on mouseleave (which is also when mute is triggered)
     overlay.addEventListener("mouseleave", ()=>{
         // attaching the event to the containing overlay
         // prevents it from firing when hovering the overly
-        // but now it fires whenever I click a button on the overlay,
-        // that's not what I want...sadface :(
+        // have to use stopPropagation() on button elements
+        // to prevent clicks from falling through
         mute_icon.style.visibility = "visible";
     });
 
