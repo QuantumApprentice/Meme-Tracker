@@ -122,22 +122,37 @@ async function init()
     memelist = await load_meme_list();
     get_favorites();
 
-    let filterlist = memelist;
+    let filterlist = null;
     let filter_btn = document.getElementById("filter");
     filter_btn.onclick = ()=>{
-        filterlist = filter_favorites(memelist);
-        memelist.forEach((e)=>{
-            if (e.meme) {
-                e.meme.classList.toggle("hidden", true);
-            } else {
-                // there are several audio only memes
-                // that don't have divs made for them yet
-                // console.log("e:",e);
-            }
-        });
-        filterlist.forEach((e)=>{
-            e.meme.classList.toggle("hidden", false);
-        });
+        if (filterlist == null) {
+            memelist.forEach((e)=>{
+                if (e.meme) {
+                    e.meme.classList.toggle("hidden", true);
+                } else {
+                    // there are several audio only memes
+                    // that don't have divs made for them yet
+                    // console.log("e:",e);
+                }
+            });
+
+            filterlist = filter_favorites(memelist);
+            filterlist.forEach((e)=>{
+                e.meme.classList.toggle("hidden", false);
+            });
+        } else {
+            filterlist = null;
+            memelist.forEach((e)=>{
+                if (e.meme) {
+                    e.meme.classList.toggle("hidden", false);
+                } else {
+                    // there are several audio only memes
+                    // that don't have divs made for them yet
+                    // console.log("e:",e);
+                }
+            });
+        }
+
     }
 
     display_memes();
@@ -531,7 +546,7 @@ function add_audio_buttons(overlay, vid)
     overlay.append(volume);
 }
 
-function add_heart(meme, img)
+function add_heart(id)
 {
     let heart_icon = document.createElement("button");
     heart_icon.className = "heart";
@@ -548,23 +563,22 @@ function add_heart(meme, img)
         e.stopPropagation();
         // storing favorites in an array just for start
         // need to switch to some more permanent storage
-        // if (favorites.includes(img.id)) {
-        let fav = favorites.includes(img.id);
+        let fav = favorites.includes(id);
         if (fav == true) {
-            let idx = favorites.indexOf(img.id);
+            let idx = favorites.indexOf(id);
             if (idx >= 0) {
                 favorites.splice(idx, 1);
             }
             fav = false;
         } else {
-            favorites.push(img.id);
+            favorites.push(id);
             fav = true;
         }
         set_favorites();
         heart_icon.classList.toggle("is_fav", fav);
     }
 
-    heart_icon.classList.toggle("is_fav", favorites.includes(img.id));
+    heart_icon.classList.toggle("is_fav", favorites.includes(id));
     return heart_icon;
 }
 
@@ -577,9 +591,9 @@ function add_overlay_img(img, meme)
 
     //TODO: review this at some point
     // adding the overlay div makes it difficult to click through
-    // so just add the heart directly instead of
+    // so for now just add the heart directly instead of
     // adding the extra layer to hold a bunch of stuff
-    meme.append(add_heart(meme, img));
+    meme.append(add_heart(img.id));
 }
 
 function add_overlay_vid(vid, meme)
@@ -589,7 +603,7 @@ function add_overlay_vid(vid, meme)
 
     add_audio_buttons(overlay, vid);
 
-    overlay.append(add_heart(meme, vid));
+    overlay.append(add_heart(vid.id));
 
 
     meme.append(overlay);
