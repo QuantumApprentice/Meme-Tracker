@@ -16,6 +16,7 @@ let new_base  = null;
 let base_gif  = null;
 let base_webm = null;
 let memelist  = null;
+let filterlist= null;
 
 
 let observer = lazy_loading();
@@ -122,24 +123,14 @@ async function init()
     memelist = await load_meme_list();
     get_favorites();
 
-    let filterlist = null;
     let filter_btn = document.getElementById("filter");
     filter_btn.onclick = ()=>{
+        // wow, this took a while to get working
+        // ok so filterlist is global,
+        //  this button flips filterlist between null and a list.
+        //  and toggles show only filtered or not
         if (filterlist == null) {
-            memelist.forEach((e)=>{
-                if (e.meme) {
-                    e.meme.classList.toggle("hidden", true);
-                } else {
-                    // there are several audio only memes
-                    // that don't have divs made for them yet
-                    // console.log("e:",e);
-                }
-            });
-
-            filterlist = filter_favorites(memelist);
-            filterlist.forEach((e)=>{
-                e.meme.classList.toggle("hidden", false);
-            });
+            do_filter();
         } else {
             filterlist = null;
             memelist.forEach((e)=>{
@@ -152,10 +143,27 @@ async function init()
                 }
             });
         }
-
     }
 
     display_memes();
+}
+
+function do_filter()
+{
+    memelist.forEach((e)=>{
+        if (e.meme) {
+            e.meme.classList.toggle("hidden", true);
+        } else {
+            // there are several audio only memes
+            // that don't have divs made for them yet
+            // console.log("e:",e);
+        }
+    });
+
+    filterlist = filter_favorites(memelist);
+    filterlist.forEach((e)=>{
+        e.meme.classList.toggle("hidden", false);
+    });
 }
 
 async function display_memes()
@@ -174,8 +182,8 @@ async function display_memes()
         let basename = e.filename;
         let command  = e.memename;
 
-        let meme_found = swap_img_type(basename, command, observer, e);
-        if (meme_found) {
+        if (e.meme) {
+            swap_img_type(basename, command, observer, e);
             return;
         }
 
@@ -192,46 +200,44 @@ async function display_memes()
     });
 }
 
-// hides or shows images/vids based on url type
-// if images aren't
+// hides or shows images/vids based on url type.
+// if images aren't loaded in one type or the other
+// then that type's image is loaded into a meme and prepended
+// prepend needed to keep the new meme in front of the buttons and labels
 function swap_img_type(basename, command, observer, e)
 {
-    if (e.meme) {
-        if (img_type == 0) {    //webm
-            if (e.gif) {
-                e.gif.classList.toggle("hidden", true);
-            }
-            if (e.webm) {
-                e.webm.classList.toggle("hidden", false);
-            } else {
-                let w = create_meme_webm(basename, command, observer);
-                e.webm = w;
-                e.meme.prepend(w);
-            }
-        } else
-        if (img_type == 1) {    //gif
-            if (e.webm) {
-                e.webm.classList.toggle("hidden", true);
-            }
-            if (e.gif) {
-                e.gif.classList.toggle("hidden", false);
-            } else {
-                let g = create_meme_gif(basename, command, observer);
-                e.gif = g;
-                e.meme.prepend(g);
-            }
+    if (img_type == 0) {    //webm
+        if (e.gif) {
+            e.gif.classList.toggle("hidden", true);
         }
-        return true;    //meme found
+        if (e.webm) {
+            e.webm.classList.toggle("hidden", false);
+        } else {
+            let w = create_meme_webm(basename, command, observer);
+            e.webm = w;
+            e.meme.prepend(w);
+        }
+    } else
+    if (img_type == 1) {    //gif
+        if (e.webm) {
+            e.webm.classList.toggle("hidden", true);
+        }
+        if (e.gif) {
+            e.gif.classList.toggle("hidden", false);
+        } else {
+            let g = create_meme_gif(basename, command, observer);
+            e.gif = g;
+            e.meme.prepend(g);
+        }
     }
-
-    return false;       //meme not found (initial render/first time through)
 }
 
 // creates the basic div containing
-// the image, overlay, and several descriptive elements
+//  the image,
+//  the overlay,
+//  and several descriptive elements
 function list_meme(basename, command, created, observer, json)
 {
-    // console.log("type:",img_type);
     let meme;
     if (types[img_type] == "webm") {
         meme = create_meme_webm(basename, command, observer);
@@ -559,6 +565,7 @@ function add_heart(id)
           stroke-linejoin="round"
           aria-hidden="true">
         <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>`;
+
     heart_icon.onclick = (e)=>{
         e.stopPropagation();
         // storing favorites in an array just for start
@@ -576,6 +583,13 @@ function add_heart(id)
         }
         set_favorites();
         heart_icon.classList.toggle("is_fav", fav);
+
+        // if the filterlist is active, then re-apply the filter
+        // this removes favorited items when clicking the heart while in favorites mode
+        if (filterlist == null) {
+            return;
+        }
+        do_filter();
     }
 
     heart_icon.classList.toggle("is_fav", favorites.includes(id));
