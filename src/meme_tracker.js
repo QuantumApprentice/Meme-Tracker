@@ -8,6 +8,7 @@ let types = [
     "mp4"
 ];
 
+// state
 // storing favorites in an array just for start
 // need to switch to some more permanent storage
 let favorites = [];
@@ -123,29 +124,22 @@ async function init()
     memelist = await load_meme_list();
     get_favorites();
 
-    let filter_btn = document.getElementById("filter");
-    filter_btn.onclick = ()=>{
-        // wow, this took a while to get working
-        // ok so filterlist is global,
-        //  this button flips filterlist between null and a list.
-        //  and toggles show only filtered or not
-        if (filterlist == null) {
-            do_filter();
-        } else {
-            filterlist = null;
-            memelist.forEach((e)=>{
-                if (e.meme) {
-                    e.meme.classList.toggle("hidden", false);
-                } else {
-                    // there are several audio only memes
-                    // that don't have divs made for them yet
-                    // console.log("e:",e);
-                }
-            });
-        }
-    }
+    dropdown();
 
     display_memes();
+}
+
+function filter_button()
+{
+    // wow, this took a while to get working
+    // ok so filterlist is global,
+    //  this button flips filterlist between null and a list.
+    //  and toggles show only filtered or not
+    if (filterlist == null) {
+        do_filter();
+    } else {
+        clear_filter();
+    }
 }
 
 function do_filter()
@@ -160,9 +154,17 @@ function do_filter()
         }
     });
 
-    filterlist = filter_favorites(memelist);
+    let selected = document.getElementById("dropdown").selectedIndex;
+    if (selected == 0) {    // favorites
+        filterlist = filter_favorites(memelist);
+    } else
+    if (selected == 1) {    // search
+        // console.log("search");
+        filterlist = filter_search(memelist);
+    }
+
     filterlist.forEach((e)=>{
-        e.meme.classList.toggle("hidden", false);
+        e.meme?.classList.toggle("hidden", false);
     });
 }
 
@@ -187,10 +189,11 @@ async function display_memes()
             return;
         }
 
-        let created  = e.created;
         if (e.filetype == "audio") {
             return;
         }
+
+        let created  = e.created;
         let meme  = list_meme(basename, command, created, observer, e);
         meme.id = command;
         e.meme = meme;
@@ -240,15 +243,15 @@ function list_meme(basename, command, created, observer, json)
 {
     let meme;
     if (types[img_type] == "webm") {
-        meme = create_meme_webm(basename, command, observer);
+        meme = create_meme_webm(basename, command, observer, json.ratio);
         json.webm = meme;
     }
     if (types[img_type] == "gif") {
-        meme = create_meme_gif(basename, command, observer, json);
+        meme = create_meme_gif(basename, command, observer, json.ratio);
         json.gif = meme;
     }
     if (types[img_type] == "mp4") {
-        meme = create_meme_mp4(basename, command, observer, json);
+        meme = create_meme_mp4(basename, command, observer, json.ratio);
     }
 
     let div = document.createElement("div");
@@ -308,14 +311,15 @@ async function greenscreen(video, canvas)
 
 //TODO: Delete this when I finish messing with
 //      the greenscreen stuff
-function create_meme_mp4(basename, observer)
+function create_meme_mp4(basename, command, observer, ratio)
 {
     let vid     = document.createElement("video");
-    vid.url     = `./memes/mp4/${basename}.mp4`
+    vid.url     = `./memes/mp4/${basename}.mp4`;
     observer.observe(vid);
     vid.loop    = true;
     vid.muted   = true;
     vid.volume  = 0.5;
+    vid.style   = `aspect-ratio: ${ratio}`;     // forces box size to correct ratio before image is loaded
     vid.play();
 
     // apparently each image needs its own canvas
@@ -345,12 +349,7 @@ function create_meme_mp4(basename, observer)
     return meme;
 }
 
-//TODO: store the width and height of the image
-//      and then add a style rule of aspectRatio = `${width} / ${height}`;
-//      width & height should be stored in Meme_Tracker_list.json
-
-
-function create_meme_webm_vid(basename, command, observer)
+function create_meme_webm_vid(basename, command, observer, ratio)
 {
     let vid    = document.createElement("video");
     vid.url    = `./memes/webm/${basename}.webm`;
@@ -360,6 +359,7 @@ function create_meme_webm_vid(basename, command, observer)
     vid.muted  = true;
     vid.volume = 0.5;
     vid.fav    = favorites.includes(vid.id);
+    vid.style   = `aspect-ratio: ${ratio}`;     // forces box size to correct ratio before image is loaded
 
     // TODO: restart playback on click?
     // mute/unmute on click
@@ -380,9 +380,9 @@ function create_meme_webm_vid(basename, command, observer)
 // both create a video/image element and a div element
 // assign the className and any mouse functions to the video/image
 // returns the div with the image appended
-function create_meme_webm(basename, command, observer)
+function create_meme_webm(basename, command, observer, ratio)
 {
-    let vid = create_meme_webm_vid(basename, command, observer);
+    let vid = create_meme_webm_vid(basename, command, observer, ratio);
 
     let meme = document.createElement("div");
     // mute on mouseout
@@ -398,13 +398,15 @@ function create_meme_webm(basename, command, observer)
 
     return meme;
 }
-function create_meme_gif_img(basename, command, observer)
+function create_meme_gif_img(basename, command, observer, ratio)
 {
     let img = document.createElement("img");
     img.url = `./memes/gif/${basename}.gif`;
     img.id  = command;
     img.fav = favorites.includes(img.id);
+    img.style   = `aspect-ratio: ${ratio}`;     // forces box size to correct ratio before image is loaded
     observer.observe(img);
+
     img.addEventListener("click", ()=>{
         // instead of copying the command when clicking a gif
         // copy the gif link to the clipboard for pasting around town
@@ -413,9 +415,9 @@ function create_meme_gif_img(basename, command, observer)
 
     return img;
 }
-function create_meme_gif(basename, command, observer)
+function create_meme_gif(basename, command, observer, ratio)
 {
-    let img = create_meme_gif_img(basename, command, observer);
+    let img = create_meme_gif_img(basename, command, observer, ratio);
 
     let meme = document.createElement("div");
     meme.className = 'meme';
@@ -616,9 +618,7 @@ function add_overlay_vid(vid, meme)
     overlay.className = "overlay";
 
     add_audio_buttons(overlay, vid);
-
     overlay.append(add_heart(vid.id));
-
 
     meme.append(overlay);
 }
@@ -651,13 +651,74 @@ function get_favorites()
 //      as frequently used memes?
 //  Do I really want to track that?
 //  Seems more useful to track what's pasted in chat.
+// oh yeah, somebody wanted 2 favorites lists:
+//  most clicked, last clicked, and favorite
 function filter_favorites(meme_list)
 {
     let list = meme_list.filter((e)=>{
         if (favorites.includes(e.memename)) {
-            return e;
+            return true;
         }
     });
 
     return list;
+}
+
+function filter_search(meme_list)
+{
+    let searchval = document.getElementById("search").value.toLowerCase();
+    // console.log("search:",searchval);
+
+    let list = meme_list.filter((e)=>{
+        // console.log("e:",e);
+        if (e.filename.toLowerCase().includes(searchval)) {
+            return true;
+        }
+        if (e.command?.toLowerCase().includes(searchval)) {
+            return true;
+        }
+    });
+
+    return list;
+}
+
+function dropdown()
+{
+    let selected = document.getElementById("dropdown").selectedIndex;
+    // console.log("dropping down", selected);
+
+    //TODO: sanitize input
+    if (selected == 0) {    // favorites
+        // filterlist = filter_favorites(memelist); //TODO: delete this? don't want this to run on selecting it, not until the button is pressed
+        let search_box = document.getElementById("search");
+        search_box?.remove();
+
+        clear_filter();
+    } else
+    if (selected == 1) {    // search
+        let search_box   = document.createElement("input");
+        search_box.type  = "text";
+        search_box.id    = "search";
+        search_box.style = "position: fixed; z-index: 2; inset:120px auto auto auto;"
+        search_box.oninput = do_filter;
+
+        let base = document.getElementById("base");
+        base.append(search_box);
+
+        clear_filter();
+    }
+}
+
+function clear_filter()
+{
+    filterlist = null;
+    memelist.forEach((e)=>{
+        if (e.meme) {
+            e.meme.classList.toggle("hidden", false);
+        } else {
+            // there are several audio only memes
+            // that don't have divs made for them yet
+            // console.log("e:",e);
+        }
+    });
 }

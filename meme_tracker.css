@@ -98,7 +98,7 @@ video, img {
   /* position: relative; */
   /* filter: invert(1); */
 }
-button {
+button,select {
   z-index: 1;
   cursor: pointer;
   max-width: 300px;
