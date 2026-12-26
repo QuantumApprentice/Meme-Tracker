@@ -25,11 +25,22 @@
         style="position:fixed; z-index: 2; inset:80px auto auto auto;">
         Filter
       </button>
-        <select id="dropdown"
-          onchange="dropdown()"
+        <select id="filter_dropdown"
+          onchange="filter_dropdown()"
           style="position: fixed; z-index: 2; inset:80px auto auto 65px;">
           <option value="Favorites">Favorites</option>
           <option value="Search">Search</option>
+        </select>
+      <button id="sort"
+        onclick="sort_button()"
+        style="position: fixed; z-index: 2; inset: 120px auto auto auto;">
+        Sort
+      </button>
+        <select id="sort_dropdown"
+          style="position: fixed; z-index: 2; inset: 120px auto auto 65px;">
+          <option value="Command">Command</option>
+          <option value="Created Date">Created Date</option>
+          <option value="Favorites">Favorites</option>
         </select>
     </div>
 

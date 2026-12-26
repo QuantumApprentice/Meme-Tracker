@@ -18,18 +18,29 @@ let base_gif  = null;
 let base_webm = null;
 let memelist  = null;
 let filterlist= null;
+let sort_dir  = 1;
 
 
 let observer = lazy_loading();
 init();
 routing();
 
+async function init()
+{
+    memelist = await load_meme_list();
+    load_favorites();
+
+    filter_dropdown();
+
+    display_memes();
+}
+
 function routing()
 {
-    get_last_used();
+    load_last_path();
     window.addEventListener("hashchange",()=>{
         const current_path = window.location.hash.slice(2);
-        set_last_used(current_path);
+        save_last_path(current_path);
         img_type = types.indexOf(current_path);
 
         if (img_type >= 0 && img_type < 3) {
@@ -46,12 +57,12 @@ function routing()
     });
 }
 
-function set_last_used(path)
+function save_last_path(path)
 {
     localStorage.setItem("last_used",path);
 }
 
-function get_last_used()
+function load_last_path()
 {
     let last = localStorage.getItem("last_used");
     if (last == "gif") {
@@ -119,16 +130,6 @@ function lazy_loading()
     return observer;
 }
 
-async function init()
-{
-    memelist = await load_meme_list();
-    get_favorites();
-
-    dropdown();
-
-    display_memes();
-}
-
 function filter_button()
 {
     // wow, this took a while to get working
@@ -138,7 +139,7 @@ function filter_button()
     if (filterlist == null) {
         do_filter();
     } else {
-        clear_filter();
+        filter_clear();
     }
 }
 
@@ -154,7 +155,7 @@ function do_filter()
         }
     });
 
-    let selected = document.getElementById("dropdown").selectedIndex;
+    let selected = document.getElementById("filter_dropdown").selectedIndex;
     if (selected == 0) {    // favorites
         filterlist = filter_favorites(memelist);
     } else
@@ -194,10 +195,10 @@ async function display_memes()
         }
 
         let created  = e.created;
-        let meme  = list_meme(basename, command, created, observer, e);
-        meme.id = command;
-        e.meme = meme;
-        e.command = command;
+        let meme     = list_meme(basename, command, created, observer, e);
+        meme.id      = command;
+        e.meme       = meme;
+        e.command    = command;
 
         base.append(meme);
     });
@@ -484,32 +485,6 @@ function add_command_button(div, command)
     div.append(button);
 }
 
-//TODO: delete corner_buttons(),
-//      replaced by buttons built in the dom
-//      and the routing system...whenever I get it working anyway
-function corner_buttons(base)
-{
-    // switch between webm, gif, mp4
-    let type = document.createElement("button");
-    type.innerText = types[(img_type+1)%3]
-    type.onclick = ()=>{
-        img_type = (img_type+1) % 3;
-        base.innerHTML = "";
-        display_memes();
-    };
-    type.style = "position: fixed";
-    base.appendChild(type);
-
-    // repo link
-    let github = document.createElement("button");
-    github.innerText = "Repo";
-    github.onclick = ()=>{
-        window.open("https://github.com/QuantumApprentice/Meme-Tracker");
-    }
-    github.style="top: 40px; position: fixed";
-    base.appendChild(github);
-}
-
 function add_audio_buttons(overlay, vid)
 {
     let mute_icon = document.createElement("img");
@@ -583,7 +558,7 @@ function add_heart(id)
             favorites.push(id);
             fav = true;
         }
-        set_favorites();
+        save_favorites();
         heart_icon.classList.toggle("is_fav", fav);
 
         // if the filterlist is active, then re-apply the filter
@@ -623,13 +598,13 @@ function add_overlay_vid(vid, meme)
     meme.append(overlay);
 }
 
-function set_favorites()
+function save_favorites()
 {
     let fav_string = JSON.stringify(favorites);
     localStorage.setItem("favorites", fav_string);
 }
 
-function get_favorites()
+function load_favorites()
 {
     let fav = localStorage.getItem("favorites");
     if (fav == null) {
@@ -682,20 +657,19 @@ function filter_search(meme_list)
     return list;
 }
 
-function dropdown()
+function filter_dropdown()
 {
-    let selected = document.getElementById("dropdown").selectedIndex;
+    let selected = document.getElementById("filter_dropdown").selectedIndex;
     // console.log("dropping down", selected);
 
     //TODO: sanitize input
-    if (selected == 0) {    // favorites
-        // filterlist = filter_favorites(memelist); //TODO: delete this? don't want this to run on selecting it, not until the button is pressed
-        let search_box = document.getElementById("search");
-        search_box?.remove();
-
-        clear_filter();
+    // favorites
+    if (selected == 0) {
+        document.getElementById("search")?.remove();
+        filter_clear();
     } else
-    if (selected == 1) {    // search
+    // search
+    if (selected == 1) {
         let search_box   = document.createElement("input");
         search_box.type  = "text";
         search_box.id    = "search";
@@ -705,11 +679,11 @@ function dropdown()
         let base = document.getElementById("base");
         base.append(search_box);
 
-        clear_filter();
+        filter_clear();
     }
 }
 
-function clear_filter()
+function filter_clear()
 {
     filterlist = null;
     memelist.forEach((e)=>{
@@ -721,4 +695,119 @@ function clear_filter()
             // console.log("e:",e);
         }
     });
+}
+
+function sort_button()
+{
+    // console.log("sorting");
+
+    let selection = document.getElementById("sort_dropdown").selectedIndex;
+    if (selection == 0) {       // sort by command string
+        sort_dir = sort_dir * -1;
+        memelist.sort((a,b)=>{
+            if (a.command?.toLowerCase() < b.command?.toLowerCase()) {
+                return -1 * sort_dir;
+            }
+            if (a.command?.toLowerCase() > b.command?.toLowerCase()) {
+                return  1 * sort_dir;
+            }
+            return 0;
+        });
+    }
+    if (selection == 1) {       // sort by created on date
+        sort_dir = sort_dir * -1;
+        memelist.sort((a,b)=>{
+            if (a.created.slice(0,10) < b.created.slice(0,10)) {
+                return -1 * sort_dir;
+            }
+            if (a.created.slice(0,10) > b.created.slice(0,10)) {
+                return  1 * sort_dir;
+            }
+            return 0;
+        });
+    }
+    if (selection == 2) {       // sort by favorite or not
+        sort_dir = sort_dir * -1;
+        memelist.sort((a,b)=>{
+            if (favorites.includes(a.memename)) {
+                return  1 * sort_dir;
+            } else {
+                return -1 * sort_dir;
+            }
+        });
+    }
+
+
+    // localeCompare() version
+    // TODO: delete? it does the same as above
+    //       and doesn't appear to be significantly different in speed
+    // memelist.sort((a,b)=>{
+    //     let compare = a.created.slice(0,10).localeCompare(b.created.slice(0,10));
+    //     if (compare < 0) {
+    //         return -1;
+    //     }
+    //     if (compare > 0) {
+    //         return 1;
+    //     }
+    // });
+
+    display_sort();
+}
+
+
+
+// // BakerStaunch
+// // : Like I have a sort like this: 
+// const GENERAL_COLLATOR = new Intl.Collator(undefined, {
+//     sensitivity: 'base', numeric: true
+// });
+// function compareStrings(s1, s2)
+// {
+//     if (!s1) s1 = '';
+//     if (!s2) s2 = '';
+//     return GENERAL_COLLATOR.compare(s1, s2);
+// }
+// // Then I might make a function like 
+// function compareMemes(a, b)
+// {
+//     return compareStrings(a.author, b.author)
+//         || compareStrings(a.created, b.created);
+// }
+
+
+
+
+
+
+
+
+function display_sort()
+{
+    let base = document.getElementById("base");
+    base.innerHTML = "";
+
+    // display_memes();
+    memelist.forEach((e)=>{
+        if (e.filetype == "audio") {
+            return;
+        }
+
+        if (e.meme) {
+            base.append(e.meme);
+            return;
+        }
+
+        // if the meme hasn't already been created
+        // create it and append
+        let basename = e.filename;
+        let command  = e.memename;
+        let created  = e.created;
+        let meme     = list_meme(basename, command, created, observer, e);
+        meme.id      = command;
+        e.meme       = meme;
+        e.command    = command;
+
+        base.append(meme);
+    });
+
 }
