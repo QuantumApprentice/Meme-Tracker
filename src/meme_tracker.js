@@ -405,13 +405,22 @@ function create_meme_gif_img(basename, command, observer, ratio)
     img.url = `./memes/gif/${basename}.gif`;
     img.id  = command;
     img.fav = favorites.includes(img.id);
-    img.style   = `aspect-ratio: ${ratio}`;     // forces box size to correct ratio before image is loaded
+    img.style = `aspect-ratio: ${ratio}`;     // forces box size to correct ratio before image is loaded
     observer.observe(img);
 
-    img.addEventListener("click", ()=>{
-        // instead of copying the command when clicking a gif
-        // copy the gif link to the clipboard for pasting around town
-        navigator.clipboard.writeText(img.src);
+    // copy gif link to the clipboard for pasting around town
+    img.addEventListener("click", async ()=>{
+        await navigator.clipboard.writeText(img.src);
+
+        // tooltip popup indicating gif link has been copied to clipboard
+        let tooltip = document.createElement("div");
+        tooltip.className = "tooltip";
+        tooltip.innerText = `Link Copied`;
+        img.parentElement.append(tooltip);
+
+        setTimeout(() => {
+            tooltip.remove();
+        }, 2000);
     });
 
     return img;
@@ -479,8 +488,23 @@ function add_command_button(div, command)
     let button = document.createElement("button");
     button.innerText = `${command}`;
     button.append(clipboard_img());
-    button.onclick = ()=>{
-        navigator.clipboard.writeText(`!${command}`);
+
+    button.onclick = async ()=>{
+        try {
+            await navigator.clipboard.writeText(`!${command}`);
+
+            // tooltip popup indicating command has been copied to clipboard
+            let tooltip = document.createElement("div");
+            tooltip.className = "tooltip";
+            tooltip.innerText = `!${command}`;
+            button.append(tooltip);
+
+            setTimeout(() => {
+                tooltip.remove();
+            }, 2000);
+        } catch (error) {
+            console.error(error.message);
+        }
     }
     div.append(button);
 }
@@ -675,9 +699,13 @@ function filter_dropdown()
         search_box.id    = "search";
         search_box.style = "position: fixed; z-index: 2; inset:120px auto auto auto;"
         search_box.oninput = do_filter;
+        search_box.value = "";
 
         let base = document.getElementById("base");
         base.append(search_box);
+
+        search_box.focus();
+        search_box.select();
 
         filter_clear();
     }
@@ -697,13 +725,14 @@ function filter_clear()
     });
 }
 
+// pressing sort button a second time will invert the sort direction
 function sort_button()
 {
     // console.log("sorting");
+    sort_dir = sort_dir * -1;
 
     let selection = document.getElementById("sort_dropdown").selectedIndex;
     if (selection == 0) {       // sort by command string
-        sort_dir = sort_dir * -1;
         memelist.sort((a,b)=>{
             if (a.command?.toLowerCase() < b.command?.toLowerCase()) {
                 return -1 * sort_dir;
@@ -715,7 +744,6 @@ function sort_button()
         });
     }
     if (selection == 1) {       // sort by created on date
-        sort_dir = sort_dir * -1;
         memelist.sort((a,b)=>{
             if (a.created.slice(0,10) < b.created.slice(0,10)) {
                 return -1 * sort_dir;
@@ -727,7 +755,6 @@ function sort_button()
         });
     }
     if (selection == 2) {       // sort by favorite or not
-        sort_dir = sort_dir * -1;
         memelist.sort((a,b)=>{
             if (favorites.includes(a.memename)) {
                 return  1 * sort_dir;
@@ -754,8 +781,6 @@ function sort_button()
     display_sort();
 }
 
-
-
 // // BakerStaunch
 // // : Like I have a sort like this: 
 // const GENERAL_COLLATOR = new Intl.Collator(undefined, {
@@ -775,18 +800,13 @@ function sort_button()
 // }
 
 
-
-
-
-
-
-
+// clear the innerHTML for base
+// and append the newly sorted list of memes
 function display_sort()
 {
     let base = document.getElementById("base");
     base.innerHTML = "";
 
-    // display_memes();
     memelist.forEach((e)=>{
         if (e.filetype == "audio") {
             return;
@@ -797,7 +817,7 @@ function display_sort()
             return;
         }
 
-        // if the meme hasn't already been created
+        // if meme hasn't already been created
         // create it and append
         let basename = e.filename;
         let command  = e.memename;

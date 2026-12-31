@@ -107,3 +107,19 @@ button,select {
   white-space: normal;
   word-wrap: break-word;
 }
+.tooltip {
+  z-index: 3;
+  position: absolute;
+  /*
+    TODO: left: 35% doesn't center correctly for
+    random widths, need to replace with something
+    more accurate
+  */
+  left: 35%;
+  animation: fadeOut forwards 2s;
+  background-color: #00000055;
+}
+@keyframes fadeOut {
+  0%   { opacity: 1; }
+  100% { opacity: 0; }
+}
