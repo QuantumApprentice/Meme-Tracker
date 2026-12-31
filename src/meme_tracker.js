@@ -410,17 +410,15 @@ function create_meme_gif_img(basename, command, observer, ratio)
 
     // copy gif link to the clipboard for pasting around town
     img.addEventListener("click", async ()=>{
-        await navigator.clipboard.writeText(img.src);
+        try {
+            await navigator.clipboard.writeText(img.src);
 
-        // tooltip popup indicating gif link has been copied to clipboard
-        let tooltip = document.createElement("div");
-        tooltip.className = "tooltip";
-        tooltip.innerText = `Link Copied`;
-        img.parentElement.append(tooltip);
+            // tooltip popup indicating gif link has been copied to clipboard
+            tooltip("Link Copied", img.parentElement);
 
-        setTimeout(() => {
-            tooltip.remove();
-        }, 2000);
+        } catch (error) {
+            console.error(error.message);
+        }
     });
 
     return img;
@@ -494,14 +492,7 @@ function add_command_button(div, command)
             await navigator.clipboard.writeText(`!${command}`);
 
             // tooltip popup indicating command has been copied to clipboard
-            let tooltip = document.createElement("div");
-            tooltip.className = "tooltip";
-            tooltip.innerText = `!${command}`;
-            button.append(tooltip);
-
-            setTimeout(() => {
-                tooltip.remove();
-            }, 2000);
+            tooltip(`!${command}`, button);
         } catch (error) {
             console.error(error.message);
         }
@@ -830,4 +821,19 @@ function display_sort()
         base.append(meme);
     });
 
+}
+
+// tooltip popup
+// fades for 2 seconds and is deleted after
+function tooltip(text, append)
+{
+    let tooltip = document.createElement("div");
+    tooltip.className = "tooltip";
+    tooltip.innerText = `${text}`;
+    append.append(tooltip);
+
+    // delete tooltip after 2 seconds
+    setTimeout(() => {
+        tooltip.remove();
+    }, 2000);
 }
